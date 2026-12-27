@@ -1,1 +1,628 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="琛哥撲克" />
+  <meta name="theme-color" content="#072919" />
+  <link id="appleIconLink" rel="apple-touch-icon" sizes="180x180" href="icon.png" />
+  <link id="favIconLink" rel="icon" type="image/png" href="icon.png" />
+  <link rel="manifest" href="manifest.json" />
+  <title>琛哥德州撲克</title>
+  <style>
+    :root {
+      --bg1: #145933;
+      --bg2: #072919;
+      --rail: #997340;
+      --frame: #ffd54f;
+      --gold: #ffd54f;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at center, var(--bg1), var(--bg2));
+      color: #fff;
+    }
+    .shell {
+      display: flex; flex-direction: column; width: 100%; height: 100%;
+      padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    }
+    .hidden { display: none !important; }
+    .start {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 16px; text-align: center; padding: 20px;
+    }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 2px 0 6px; }
+    .pill {
+      position: relative; background: rgba(0,0,0,0.52); border: 1px solid rgba(255,213,79,0.45);
+      border-radius: 999px; padding: 6px 11px; font-size: 12px; font-weight: 800; color: var(--gold); cursor: pointer;
+    }
+    .dot { position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: 50%; background: #ff3b30; }
+    .icon-row { display: flex; gap: 4px; }
+    .icon-btn {
+      width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(0,0,0,0.45); color: #fff; font-size: 13px; cursor: pointer; padding: 0;
+    }
+    .felt {
+      flex: 1; min-height: 0; border-radius: 84px; border: 8px solid var(--rail);
+      background: rgba(0,0,0,0.24); padding: 10px; display: flex; flex-direction: column;
+      justify-content: space-between; align-items: center; box-shadow: inset 0 0 24px rgba(0,0,0,0.45);
+    }
+    .mid { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+    .seat { display: flex; flex-direction: column; align-items: center; gap: 3px; max-width: 96px; }
+    .seat-badge {
+      background: rgba(0,0,0,0.65); border: 1.5px solid var(--frame); border-radius: 10px;
+      padding: 4px 7px; font-size: 11px; font-weight: 800; text-align: center; line-height: 1.25; white-space: nowrap;
+    }
+    .seat-badge.turn { border: 2px solid #ffd54f; box-shadow: 0 0 10px rgba(255,213,79,0.75); }
+    .seat-badge.folded { opacity: 0.45; }
+    .bubble {
+      background: #fff59d; color: #000; font-size: 10px; font-weight: 900;
+      padding: 2px 7px; border-radius: 999px; max-width: 116px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .center { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .pot { background: rgba(0,0,0,0.68); color: var(--gold); font-weight: 900; font-size: 13px; padding: 4px 12px; border-radius: 999px; }
+    .cards { display: flex; gap: 3px; justify-content: center; align-items: center; }
+    .card {
+      width: 31px; height: 44px; border-radius: 5px; background: #fff; color: #111;
+      font-weight: 900; font-size: 12px; display: flex; flex-direction: column; justify-content: center; align-items: center;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.45); transition: transform 0.25s ease;
+    }
+    .card.red { color: #d92638; }
+    .card.slot { background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.18); box-shadow: none; }
+    .card.hole-back {
+      width: 38px; height: 54px; background: linear-gradient(135deg, #d94033, #731a1f);
+      border: 1.5px solid rgba(255,213,79,0.75); color: #ffd54f; font-size: 16px; cursor: pointer;
+    }
+    .card.hole-front { width: 38px; height: 54px; font-size: 14px; }
+    .headline { font-size: 19px; font-weight: 900; background: rgba(0,0,0,0.78); padding: 3px 12px; border-radius: 999px; }
+    .banner { background: rgba(0,0,0,0.5); font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 8px; text-align: center; max-width: 195px; }
+    .chat-bar { display: flex; gap: 6px; overflow-x: auto; padding: 6px 2px 4px; scrollbar-width: none; }
+    .chat-bar::-webkit-scrollbar { display: none; }
+    .chip { background: rgba(0,0,0,0.48); border: 1px solid rgba(255,255,255,0.16); color: #fff; border-radius: 999px; padding: 4px 10px; font-size: 11px; white-space: nowrap; cursor: pointer; }
+    .panel { background: rgba(0,0,0,0.55); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .meta { display: flex; justify-content: center; gap: 8px; font-size: 11px; font-weight: 800; }
+    .timer { font-size: 11px; font-weight: 800; color: #ffd54f; }
+    .raise-box { display: none; flex-direction: column; gap: 5px; background: rgba(255,255,255,0.08); border-radius: 10px; padding: 7px; }
+    .raise-quick { display: flex; gap: 4px; }
+    .q-btn { flex: 1; border: none; border-radius: 999px; background: rgba(255,255,255,0.18); color: #fff; font-size: 10px; font-weight: 800; padding: 4px 0; cursor: pointer; }
+    .actions { display: flex; gap: 7px; }
+    .btn { flex: 1; border: none; border-radius: 10px; padding: 12px 4px; font-size: 13px; font-weight: 900; color: #fff; cursor: pointer; }
+    .btn-fold { background: #e53935; }
+    .btn-call { background: #43a047; }
+    .btn-raise { background: #fb8c00; }
+    .btn-gold { background: #ffb300; color: #000; }
+    .btn-cyan { background: #00acc1; color: #000; }
+    .btn-dark { background: rgba(255,255,255,0.14); color: #fff; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 60; }
+    .modal-card {
+      width: 100%; max-width: 380px; max-height: 85vh; overflow-y: auto;
+      background: #0d2a1b; border: 1px solid rgba(255,213,79,0.45); border-radius: 18px;
+      padding: 16px; display: flex; flex-direction: column; gap: 10px;
+    }
+    input, select { width: 100%; padding: 10px; border-radius: 9px; border: 1px solid #355; background: #143624; color: #fff; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div id="startScreen" class="start">
+      <div style="color:#ffd54f;font-weight:900;letter-spacing:4px;">♠ ♥ ♦ ♣</div>
+      <div style="font-size:30px;font-weight:900;" id="startTitle">琛哥德州撲克</div>
+      <div id="startAuthBadge" class="pill" onclick="openModal('authModal')">需註冊或登入帳號才能開始遊戲</div>
+      <button class="btn btn-gold" style="width:100%;max-width:260px;flex:none;padding:15px;font-size:17px;" onclick="onStartGame()">開始遊戲</button>
+      <button class="btn btn-dark" style="width:100%;max-width:260px;flex:none;padding:12px;" onclick="openModal('optModal')">選項</button>
+    </div>
 
+    <div id="gameScreen" class="hidden" style="display:flex;flex-direction:column;height:100%;">
+      <div class="top-bar">
+        <button class="pill" onclick="openModal('shopModal')">
+          💰 <span id="balText">$2000</span> <span style="color:#4caf50;">+</span>
+          <span class="dot" id="rewardDot"></span>
+        </button>
+        <div class="icon-row">
+          <button class="icon-btn" onclick="openModal('optModal')">⚙️</button>
+          <button class="icon-btn" onclick="openAntiCollusion()">🛡️</button>
+          <button class="icon-btn" onclick="openReplayer()">🎬</button>
+          <button class="icon-btn" onclick="openModal('styleModal')">🎨</button>
+          <button class="icon-btn" onclick="openStats()">🏆</button>
+          <button class="icon-btn" id="soundBtn" onclick="toggleSound()">🔊</button>
+        </div>
+      </div>
+
+      <div class="felt">
+        <div class="seat">
+          <div class="bubble hidden" id="chat2"></div>
+          <div class="seat-badge" id="seat2">北家 AI<br>$2000</div>
+        </div>
+        <div class="mid">
+          <div class="seat">
+            <div class="bubble hidden" id="chat1"></div>
+            <div class="seat-badge" id="seat1">西家 AI<br>$2000</div>
+          </div>
+          <div class="center">
+            <div class="pot" id="potText">💰 底池: $0</div>
+            <div class="cards" id="boardRow"></div>
+            <div class="headline hidden" id="headlineText"></div>
+            <div class="banner" id="bannerText">翻牌前：向上滑或點底牌揭開</div>
+          </div>
+          <div class="seat">
+            <div class="bubble hidden" id="chat3"></div>
+            <div class="seat-badge" id="seat3">東家 AI<br>$2000</div>
+          </div>
+        </div>
+        <div class="seat" style="max-width:220px;">
+          <div class="bubble hidden" id="chat0"></div>
+          <div class="seat-badge turn" id="seat0">你 (琛哥) $2000</div>
+          <div class="cards" id="holeRow" style="margin-top:4px;gap:6px;"></div>
+        </div>
+      </div>
+
+      <div class="chat-bar">
+        <button class="chip" onclick="sendChat('😂 快啲啦！')">😂 快啲啦！</button>
+        <button class="chip" onclick="sendChat('🔥 All-in 呀！')">🔥 All-in 呀！</button>
+        <button class="chip" onclick="sendChat('👏 靚牌！')">👏 靚牌！</button>
+        <button class="chip" onclick="sendChat('😱 偷雞？')">😱 偷雞？</button>
+        <button class="chip" onclick="sendChat('😎 承讓！')">😎 承讓！</button>
+      </div>
+
+      <div class="panel">
+        <div class="meta">
+          <span id="holeHint" style="color:#ff9800;">👆 向上滑或點底牌揭開</span>
+          <span id="equityText" style="color:#4dd0e1;">勝率 --%</span>
+        </div>
+        <div class="timer" id="timerText">你的行動倒數：15 秒（逾時自動棄牌）</div>
+
+        <div class="raise-box" id="raiseBox">
+          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;">
+            <span style="color:#ff9800;">加注至: $<span id="raiseValText">40</span></span>
+            <span style="color:#aaa;cursor:pointer;" onclick="toggleRaiseBox(false)">取消</span>
+          </div>
+          <input type="range" id="raiseSlider" min="40" max="2000" value="40" oninput="onRaiseSlide(this.value)" />
+          <div class="raise-quick">
+            <button class="q-btn" onclick="setQuickRaise('2x')">2x</button>
+            <button class="q-btn" onclick="setQuickRaise('3x')">3x</button>
+            <button class="q-btn" onclick="setQuickRaise('half')">1/2池</button>
+            <button class="q-btn" onclick="setQuickRaise('pot')">滿池</button>
+            <button class="q-btn" onclick="setQuickRaise('allin')">All-in</button>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-fold" onclick="doFold()">棄牌 Fold</button>
+          <button class="btn btn-call" id="callBtn" onclick="doCall()">跟注 $20</button>
+          <button class="btn btn-raise" id="raiseBtn" onclick="onRaiseBtn()">加注...</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="authModal">
+    <div class="modal-card">
+      <h3 style="margin:0;">🔐 帳號註冊與登入</h3>
+      <input id="authUser" placeholder="用戶名（至少 2 字）" />
+      <input id="authPass" type="password" placeholder="密碼（至少 4 位）" />
+      <button class="btn btn-gold" onclick="submitAuth(true)">註冊並開始遊戲</button>
+      <button class="btn btn-call" onclick="submitAuth(false)">登入並開始遊戲</button>
+      <button class="btn btn-dark" onclick="closeModal('authModal')">返回</button>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="shopModal">
+    <div class="modal-card">
+      <h3 style="margin:0;">🎟️ 籌碼商店 & 兌換中心</h3>
+      <div style="font-size:24px;font-weight:900;color:#ffd54f;" id="shopBalText">$2000</div>
+      <input id="promoInput" placeholder="輸入兌換碼" />
+      <button class="btn btn-gold" onclick="redeemPromo()">立即兌換</button>
+      <button class="btn btn-raise" onclick="claimBailout()">🛟 破產救濟金 +$1,000（籌碼 < $200）</button>
+      <button class="btn btn-call" onclick="claimCheckIn()">📅 每日簽到獎勵</button>
+      <button class="btn btn-gold" onclick="claimTimedPack()">⏱️ 定時幸運包 +$600</button>
+      <button class="btn btn-cyan" onclick="claimStarter()">🎁 新手豪華禮包 +$2,000</button>
+      <button class="btn btn-dark" onclick="closeModal('shopModal')">返回牌桌</button>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="optModal">
+    <div class="modal-card">
+      <h3 style="margin:0;">⚙️ 選項設定</h3>
+      <label style="font-size:12px;color:#ffd54f;">語言</label>
+      <select id="langSelect" onchange="persist()">
+        <option value="ZH">繁體中文</option>
+        <option value="EN">English</option>
+      </select>
+      <button class="btn btn-fold" id="signOutBtn" onclick="signOut()">登出／切換帳號</button>
+      <button class="btn btn-gold" onclick="closeModal('optModal')">完成</button>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="styleModal">
+    <div class="modal-card">
+      <h3 style="margin:0;">🎨 牌桌主題與頭像框</h3>
+      <label style="font-size:12px;color:#ffd54f;">牌桌主題</label>
+      <select id="themeSelect" onchange="applyTheme()">
+        <option value="emerald">經典翡翠綠</option>
+        <option value="gold">澳門黑金 VIP</option>
+        <option value="blue">皇家深海藍</option>
+      </select>
+      <label style="font-size:12px;color:#4dd0e1;">頭像框</label>
+      <select id="frameSelect" onchange="applyFrame()">
+        <option value="#ffd54f">黃金賭神框</option>
+        <option value="#26e6fa">霓虹電競框</option>
+        <option value="#40e685">翡翠皇家框</option>
+      </select>
+      <button class="btn btn-gold" onclick="closeModal('styleModal')">套用</button>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="infoModal">
+    <div class="modal-card">
+      <h3 style="margin:0;color:#ffd54f;" id="infoTitle">提示</h3>
+      <div id="infoBody" style="font-size:13px;line-height:1.5;white-space:pre-line;"></div>
+      <button class="btn btn-gold" onclick="closeModal('infoModal')">確定</button>
+    </div>
+  </div>
+
+  <script>
+    // 自動生成備用 App Icon（若 repo 冇 icon.png 亦會顯示皇冠撲克圖示）
+    (function ensureFallbackIcon() {
+      const c = document.createElement("canvas");
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext("2d");
+      const g = ctx.createLinearGradient(0, 0, 512, 512);
+      g.addColorStop(0, "#145933"); g.addColorStop(1, "#062113");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.strokeStyle = "#ffd54f"; ctx.lineWidth = 18;
+      ctx.strokeRect(24, 24, 464, 464);
+      ctx.fillStyle = "#ffd54f"; ctx.font = "bold 190px sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("♠", 256, 265);
+      const url = c.toDataURL("image/png");
+      const img = new Image();
+      img.onerror = () => {
+        document.getElementById("appleIconLink").href = url;
+        document.getElementById("favIconLink").href = url;
+      };
+      img.src = "icon.png";
+    })();
+
+    const SUITS = ["♠", "♥", "♣", "♦"];
+    const RANKS = [2,3,4,5,6,7,8,9,10,11,12,13,14];
+    const rDisp = r => ({11:"J",12:"Q",13:"K",14:"A"}[r] || String(r));
+    const cText = c => `${c.s}${rDisp(c.r)}`;
+
+    const storeKey = "sumgor_ios_pwa_v1";
+    const saved = JSON.parse(localStorage.getItem(storeKey) || "{}");
+    const app = {
+      user: saved.user || "", accounts: saved.accounts || {}, chips: saved.chips ?? 2000,
+      sound: saved.sound ?? true, theme: saved.theme || "emerald", frame: saved.frame || "#ffd54f",
+      hands: saved.hands || 0, wins: saved.wins || 0, bestPot: saved.bestPot || 0,
+      streak: saved.streak || 0, maxStreak: saved.maxStreak || 0, replays: saved.replays || [],
+      starterClaimed: saved.starterClaimed || false, lastCheckIn: saved.lastCheckIn || "",
+      checkInStreak: saved.checkInStreak || 0, bailoutDay: saved.bailoutDay || "",
+      bailoutUsed: saved.bailoutUsed || 0, lastTimedTs: saved.lastTimedTs || 0,
+    };
+
+    const g = {
+      seats: ["你 (琛哥)", "西家 AI", "北家 AI", "東家 AI"],
+      chips: [app.chips, 2000, 2000, 2000], bets: [0,0,0,0], folded: [false,false,false,false],
+      allIn: [false,false,false,false], holes: [[],[],[],[]], board: [], revealedBoard: 0,
+      deck: [], pot: 0, highestBet: 20, stage: "PRE_FLOP", holeRevealed: false,
+      raiseOpen: false, timeLeft: 15, timerId: null, handOver: false, headline: "",
+      wonLast: false, banner: "翻牌前：向上滑或點底牌揭開", dealing: false
+    };
+
+    function persist() { app.chips = g.chips[0]; localStorage.setItem(storeKey, JSON.stringify(app)); }
+    function openModal(id) { document.getElementById(id).style.display = "flex"; }
+    function closeModal(id) { document.getElementById(id).style.display = "none"; }
+    function showInfo(t, b) { document.getElementById("infoTitle").textContent = t; document.getElementById("infoBody").textContent = b; openModal("infoModal"); }
+
+    function applyTheme() {
+      const v = document.getElementById("themeSelect").value; app.theme = v;
+      const map = { emerald: ["#145933","#072919","#997340"], gold: ["#2e261c","#0f0d0a","#d9ad40"], blue: ["#14386b","#071733","#8c9eb8"] };
+      const [b1,b2,r] = map[v];
+      document.documentElement.style.setProperty("--bg1", b1);
+      document.documentElement.style.setProperty("--bg2", b2);
+      document.documentElement.style.setProperty("--rail", r);
+      persist();
+    }
+    function applyFrame() { app.frame = document.getElementById("frameSelect").value; document.documentElement.style.setProperty("--frame", app.frame); persist(); }
+    function toggleSound() { app.sound = !app.sound; document.getElementById("soundBtn").textContent = app.sound ? "🔊" : "🔇"; persist(); }
+
+    function beep(freq, dur = 0.08) {
+      if (!app.sound) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator(); const gn = ctx.createGain();
+        o.frequency.value = freq; gn.gain.setValueAtTime(0.09, ctx.currentTime);
+        gn.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+        o.connect(gn); gn.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + dur);
+      } catch (_) {}
+    }
+
+    function speak(txt) {
+      if (!app.sound || !("speechSynthesis" in window)) return;
+      const clean = txt.replace(/[😂🔥👏😱😎]/g, "").trim();
+      if (!clean) return;
+      const u = new SpeechSynthesisUtterance(clean); u.lang = "zh-HK"; speechSynthesis.speak(u);
+    }
+
+    function sendChat(msg) {
+      speak(msg);
+      const el = document.getElementById("chat0"); el.textContent = msg; el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 2500);
+    }
+
+    function onStartGame() { if (!app.user) return openModal("authModal"); enterTable(); }
+    function submitAuth(isReg) {
+      const u = document.getElementById("authUser").value.trim(), p = document.getElementById("authPass").value.trim();
+      if (u.length < 2 || p.length < 4) return showInfo("錯誤", "用戶名至少 2 字，密碼至少 4 位");
+      if (isReg) { if (app.accounts[u]) return showInfo("錯誤", "此用戶名已被註冊"); app.accounts[u] = p; }
+      else if (app.accounts[u] !== p) return showInfo("錯誤", "用戶名或密碼錯誤");
+      app.user = u; g.seats[0] = `👤 ${u.slice(0,10)}`; persist(); closeModal("authModal"); enterTable();
+    }
+    function signOut() {
+      app.user = ""; persist(); clearInterval(g.timerId); closeModal("optModal");
+      document.getElementById("gameScreen").classList.add("hidden"); document.getElementById("startScreen").classList.remove("hidden");
+      document.getElementById("startAuthBadge").textContent = "需註冊或登入帳號才能開始遊戲";
+    }
+    function enterTable() {
+      document.getElementById("startScreen").classList.add("hidden"); document.getElementById("gameScreen").classList.remove("hidden");
+      g.seats[0] = `👤 ${(app.user || "琛哥").slice(0,10)}`;
+      document.getElementById("themeSelect").value = app.theme; document.getElementById("frameSelect").value = app.frame;
+      applyTheme(); applyFrame(); startHand();
+    }
+
+    function todayStr() { return new Date().toISOString().slice(0,10); }
+    function redeemPromo() {
+      const c = document.getElementById("promoInput").value.trim().toLowerCase();
+      if (c === "tts060714!") { g.chips[0] += 10000000; showInfo("🌟 兌換成功", "+$10,000,000"); }
+      else if (c === "sumgorisgettingrich") { g.chips[0] += 5000; showInfo("🎟️ 兌換成功", "+$5,000"); }
+      else return showInfo("❌ 無效", "兌換碼無效");
+      document.getElementById("promoInput").value = ""; beep(980, 0.18); persist(); render();
+    }
+    function claimBailout() {
+      const t = todayStr(); if (app.bailoutDay !== t) { app.bailoutDay = t; app.bailoutUsed = 0; }
+      if (g.chips[0] >= 200) return showInfo("提示", "籌碼低於 $200 先可以領");
+      if (app.bailoutUsed >= 3) return showInfo("提示", "今日 3 次已用完");
+      app.bailoutUsed++; g.chips[0] += 1000; beep(880, 0.16); persist(); render(); showInfo("🛟 成功", "+$1,000");
+    }
+    function claimCheckIn() {
+      const t = todayStr(); if (app.lastCheckIn === t) return showInfo("提示", "今日已簽到");
+      const rw = [500,800,1200,1600,2200,3000,5000];
+      app.checkInStreak = (app.checkInStreak % 7) + 1; app.lastCheckIn = t;
+      const amt = rw[app.checkInStreak - 1]; g.chips[0] += amt; beep(920, 0.18); persist(); render(); showInfo("📅 簽到成功", `+$${amt}`);
+    }
+    function claimTimedPack() {
+      const rem = Math.max(0, 300 - Math.floor((Date.now() - app.lastTimedTs) / 1000));
+      if (rem > 0) return showInfo("冷卻中", `${Math.floor(rem/60)}分${rem%60}秒後再領`);
+      app.lastTimedTs = Date.now(); g.chips[0] += 600; beep(960, 0.16); persist(); render(); showInfo("⏱️ 成功", "+$600");
+    }
+    function claimStarter() {
+      if (app.starterClaimed) return showInfo("提示", "已領取");
+      app.starterClaimed = true; g.chips[0] += 2000; beep(1020, 0.2); persist(); render(); showInfo("🎁 成功", "+$2,000");
+    }
+    function openAntiCollusion() { showInfo("🛡️ 反作弊監控", "✅ 同桌連線與超額注碼退還正常"); }
+    function openReplayer() { showInfo("🎬 牌局重播器", app.replays.length ? app.replays.slice(0,8).join("\n") : "暫無紀錄"); }
+    function openStats() {
+      const wr = app.hands > 0 ? ((app.wins / app.hands) * 100).toFixed(1) : "0.0";
+      showInfo("🏆 生涯戰績", `總手數：${app.hands}\n勝率：${wr}%\n最大底池：$${app.bestPot}\n最高連勝：${app.maxStreak}`);
+    }
+
+    function eval5(cards) {
+      const ranks = cards.map(c => c.r).sort((a,b) => b-a);
+      const flush = new Set(cards.map(c => c.s)).size === 1;
+      let straight = false, high = ranks[0];
+      if (JSON.stringify(ranks) === JSON.stringify([14,5,4,3,2])) { straight = true; high = 5; }
+      else if (ranks.every((v,i) => i === 0 || ranks[i-1] - v === 1)) straight = true;
+      if (flush && straight) return [9, high];
+      const cnt = {}; ranks.forEach(r => cnt[r] = (cnt[r]||0)+1);
+      const freq = Object.entries(cnt).sort((a,b) => b[1]-a[1] || b[0]-a[0]);
+      if (freq[0][1] === 4) return [8, +freq[0][0]];
+      if (freq[0][1] === 3 && freq[1][1] === 2) return [7, +freq[0][0]];
+      if (flush) return [6, ranks[0]];
+      if (straight) return [5, high];
+      if (freq[0][1] === 3) return [4, +freq[0][0]];
+      if (freq[0][1] === 2 && freq[1][1] === 2) return [3, +freq[0][0]];
+      if (freq[0][1] === 2) return [2, +freq[0][0]];
+      return [1, ranks[0]];
+    }
+    function eval7(cards) {
+      let best = [0,0];
+      for (let i=0;i<cards.length;i++) for (let j=i+1;j<cards.length;j++) {
+        const sub = cards.filter((_,k)=>k!==i&&k!==j);
+        const ev = eval5(sub);
+        if (ev[0]>best[0] || (ev[0]===best[0] && ev[1]>best[1])) best = ev;
+      }
+      return best;
+    }
+
+    function refundUncalled() {
+      const active = [0,1,2,3].filter(i => !g.folded[i]);
+      if (active.length < 2) return;
+      const sorted = active.map(i => g.bets[i]).sort((a,b) => b-a);
+      const excess = sorted[0] - sorted[1];
+      if (excess > 0) {
+        const leader = active.find(i => g.bets[i] === sorted[0]);
+        g.bets[leader] -= excess; g.chips[leader] += excess; g.pot = Math.max(0, g.pot - excess);
+        if (g.chips[leader] > 0) g.allIn[leader] = false;
+        g.highestBet = sorted[1];
+        if (leader === 0) { g.banner = `💰 已退還多餘注碼 $${excess}`; persist(); }
+      }
+    }
+
+    function startHand() {
+      clearInterval(g.timerId);
+      if (g.chips[0] < 20) return openModal("shopModal");
+      for (let i=1;i<4;i++) if (g.chips[i] < 20) g.chips[i] = 2000;
+      g.deck = []; for (const s of SUITS) for (const r of RANKS) g.deck.push({s,r});
+      g.deck.sort(() => Math.random() - 0.5);
+      g.board = []; g.revealedBoard = 0; g.bets = [0,0,0,0]; g.folded = [false,false,false,false]; g.allIn = [false,false,false,false];
+      g.holes = [[g.deck.pop(),g.deck.pop()],[g.deck.pop(),g.deck.pop()],[g.deck.pop(),g.deck.pop()],[g.deck.pop(),g.deck.pop()]];
+      g.pot = 0; g.highestBet = 20; g.stage = "PRE_FLOP"; g.holeRevealed = false; g.raiseOpen = false; g.handOver = false; g.headline = "";
+      g.banner = "翻牌前：向上滑或點底牌揭開";
+      document.getElementById("raiseBox").style.display = "none";
+      const sb = Math.min(g.chips[1],10); g.chips[1]-=sb; g.bets[1]=sb; g.pot+=sb;
+      const bb = Math.min(g.chips[2],20); g.chips[2]-=bb; g.bets[2]=bb; g.pot+=bb;
+      persist(); render(); startTimer();
+    }
+
+    function startTimer() {
+      clearInterval(g.timerId); g.timeLeft = 15;
+      g.timerId = setInterval(() => {
+        if (g.handOver) return clearInterval(g.timerId);
+        g.timeLeft--;
+        document.getElementById("timerText").textContent = `你的行動倒數：${g.timeLeft} 秒（逾時自動棄牌）`;
+        if (g.timeLeft <= 0) { clearInterval(g.timerId); doFold(); }
+      }, 1000);
+    }
+
+    function toggleRaiseBox(open) {
+      g.raiseOpen = open; document.getElementById("raiseBox").style.display = open ? "flex" : "none";
+      if (open) {
+        const minR = Math.min(g.chips[0]+g.bets[0], Math.max(g.highestBet+20, g.highestBet*2));
+        const maxR = g.chips[0]+g.bets[0];
+        const sl = document.getElementById("raiseSlider"); sl.min = minR; sl.max = maxR; sl.value = minR;
+        document.getElementById("raiseValText").textContent = minR;
+      }
+      document.getElementById("raiseBtn").textContent = open ? "確定加注" : "加注...";
+    }
+    function onRaiseSlide(v) { document.getElementById("raiseValText").textContent = v; }
+    function setQuickRaise(t) {
+      const sl = document.getElementById("raiseSlider"), minR = +sl.min, maxR = +sl.max;
+      let v = minR;
+      if (t==="2x") v=g.highestBet*2; if (t==="3x") v=g.highestBet*3; if (t==="half") v=Math.floor(g.pot*0.5);
+      if (t==="pot") v=g.pot; if (t==="allin") { v=maxR; speak("All in!"); }
+      v = Math.max(minR, Math.min(maxR, v)); sl.value = v; document.getElementById("raiseValText").textContent = v;
+    }
+
+    function aiMatch() {
+      for (let i=1;i<4;i++) if (!g.folded[i]) {
+        const target = Math.min(g.chips[i]+g.bets[i], g.highestBet);
+        const add = Math.max(0, target - g.bets[i]);
+        g.chips[i]-=add; g.bets[i]+=add; g.pot+=add; if (g.chips[i]===0) g.allIn[i]=true;
+      }
+    }
+
+    function onRaiseBtn() {
+      if (g.handOver || g.dealing || g.chips[0]<=0) return;
+      if (!g.raiseOpen) return toggleRaiseBox(true);
+      const target = +document.getElementById("raiseSlider").value; toggleRaiseBox(false);
+      const add = Math.min(g.chips[0], Math.max(0, target - g.bets[0]));
+      g.chips[0]-=add; g.bets[0]+=add; g.pot+=add; if (g.chips[0]===0) g.allIn[0]=true;
+      g.highestBet = Math.max(g.highestBet, g.bets[0]); aiMatch(); beep(620, 0.12);
+      g.allIn[0] ? (refundUncalled(), runOutSlow()) : advanceStage();
+    }
+
+    function doCall() {
+      if (g.handOver || g.dealing) return;
+      const need = Math.max(0, g.highestBet - g.bets[0]);
+      const pay = Math.min(g.chips[0], need);
+      g.chips[0]-=pay; g.bets[0]+=pay; g.pot+=pay; if (g.chips[0]===0) g.allIn[0]=true;
+      aiMatch(); beep(need===0?260:520, 0.1);
+      g.allIn[0] ? (refundUncalled(), runOutSlow()) : advanceStage();
+    }
+
+    function doFold() {
+      if (g.handOver) return;
+      clearInterval(g.timerId); g.folded[0]=true; g.holeRevealed=true; g.handOver=true; g.wonLast=false;
+      g.headline="你輸了!"; g.banner="已棄牌，5 秒後開新局...";
+      app.hands++; app.streak=0; app.replays.unshift(`#${app.hands} 棄牌 · $${g.pot}`);
+      beep(200, 0.2); persist(); render(); setTimeout(startHand, 5000);
+    }
+
+    function dealSlow(count, slowRiver, nextFn) {
+      g.dealing = true; clearInterval(g.timerId);
+      let idx = 0;
+      const step = () => {
+        if (idx >= count) { g.dealing = false; render(); return nextFn(); }
+        g.board.push(g.deck.pop()); g.revealedBoard = g.board.length;
+        const isFifth = slowRiver && idx === count - 1;
+        beep(isFifth ? 680 : 480, isFifth ? 0.22 : 0.1);
+        g.banner = isFifth ? "河牌慢開..." : "揭開公共牌...";
+        render(); idx++;
+        setTimeout(step, isFifth ? 1100 : 520);
+      };
+      step();
+    }
+
+    function advanceStage() {
+      refundUncalled(); g.bets=[0,0,0,0]; g.highestBet=0;
+      if (g.stage==="PRE_FLOP") { g.stage="FLOP"; dealSlow(3, false, () => { g.banner="Flop 翻牌圈"; render(); startTimer(); }); }
+      else if (g.stage==="FLOP") { g.stage="TURN"; dealSlow(1, false, () => { g.banner="Turn 轉牌圈"; render(); startTimer(); }); }
+      else if (g.stage==="TURN") { g.stage="RIVER"; dealSlow(1, true, () => { g.banner="River 河牌圈"; render(); startTimer(); }); }
+      else finishHand();
+    }
+
+    function runOutSlow() {
+      const rem = Math.max(0, 5 - g.board.length);
+      dealSlow(rem, true, finishHand);
+    }
+
+    function finishHand() {
+      clearInterval(g.timerId); g.handOver=true; g.holeRevealed=true;
+      while (g.board.length < 5) g.board.push(g.deck.pop()); g.revealedBoard = 5;
+      const myEv = eval7([...g.holes[0], ...g.board]);
+      let won = !g.folded[0];
+      for (let i=1;i<4;i++) if (!g.folded[i]) {
+        const aiEv = eval7([...g.holes[i], ...g.board]);
+        if (aiEv[0]>myEv[0] || (aiEv[0]===myEv[0] && aiEv[1]>myEv[1])) won = false;
+      }
+      app.hands++; g.wonLast = won;
+      if (won) {
+        g.chips[0]+=g.pot; app.wins++; app.streak++; app.maxStreak=Math.max(app.maxStreak, app.streak);
+        app.bestPot=Math.max(app.bestPot, g.pot); g.headline="你贏了!"; g.banner=`贏得底池 $${g.pot}！5 秒後開新局...`; beep(880, 0.25);
+      } else {
+        app.streak=0; g.headline="你輸了!"; g.banner=`本局未贏得底池 $${g.pot}，5 秒後開新局...`; beep(220, 0.25);
+      }
+      app.replays.unshift(`#${app.hands} ${won?"贏":"輸"} · $${g.pot}`);
+      persist(); render(); setTimeout(startHand, 5000);
+    }
+
+    function render() {
+      document.getElementById("balText").textContent = `$${g.chips[0]}`;
+      document.getElementById("shopBalText").textContent = `$${g.chips[0]}`;
+      document.getElementById("potText").textContent = `💰 底池: $${g.pot}`;
+      document.getElementById("bannerText").textContent = g.banner;
+      document.getElementById("rewardDot").style.display = (g.chips[0] < 200 || !app.starterClaimed) ? "block" : "none";
+      const need = Math.max(0, g.highestBet - g.bets[0]);
+      document.getElementById("callBtn").textContent = need === 0 ? "過牌 Check" : `跟注 $${need}`;
+      const hl = document.getElementById("headlineText");
+      if (g.handOver && g.headline) { hl.textContent = g.headline; hl.style.color = g.wonLast ? "#ffd54f" : "#ff5252"; hl.classList.remove("hidden"); }
+      else hl.classList.add("hidden");
+
+      for (let i=0;i<4;i++) {
+        const el = document.getElementById(`seat${i}`);
+        el.innerHTML = `${g.seats[i]}<br>$${g.chips[i]}${g.bets[i]>0?` · 注$${g.bets[i]}`:""}`;
+        el.className = "seat-badge" + (i===0&&!g.handOver?" turn":"") + (g.folded[i]?" folded":"");
+      }
+
+      const bRow = document.getElementById("boardRow"); bRow.innerHTML = "";
+      for (let i=0;i<5;i++) {
+        const d = document.createElement("div");
+        if (i < g.board.length && i < g.revealedBoard) { const c = g.board[i]; d.className = `card ${["♥","♦"].includes(c.s)?"red":""}`; d.textContent = cText(c); }
+        else d.className = "card slot";
+        bRow.appendChild(d);
+      }
+
+      const hRow = document.getElementById("holeRow"); hRow.innerHTML = "";
+      let startY = 0;
+      hRow.ontouchstart = e => { startY = e.touches[0].clientY; };
+      hRow.ontouchend = e => { if (startY - e.changedTouches[0].clientY > 18 && !g.holeRevealed) { g.holeRevealed = true; beep(420, 0.08); render(); } };
+      for (let i=0;i<2;i++) {
+        const d = document.createElement("div"), c = g.holes[0][i];
+        if (c && g.holeRevealed) { d.className = `card hole-front ${["♥","♦"].includes(c.s)?"red":""}`; d.textContent = cText(c); }
+        else { d.className = "card hole-back"; d.textContent = "↑"; d.onclick = () => { g.holeRevealed = true; beep(420, 0.08); render(); }; }
+        hRow.appendChild(d);
+      }
+      document.getElementById("holeHint").textContent = g.holeRevealed ? "已揭開底牌" : "👆 向上滑或點底牌揭開";
+      document.getElementById("equityText").textContent = g.holeRevealed && g.holes[0].length===2 ? `勝率 ${Math.min(92,Math.max(18,g.holes[0][0].r*3+g.holes[0][1].r*2))}%` : "勝率 --%";
+      if (app.user) document.getElementById("startAuthBadge").textContent = `👤 已登入用戶：${app.user}`;
+      document.getElementById("signOutBtn").style.display = app.user ? "block" : "none";
+    }
+    if (app.user) document.getElementById("startAuthBadge").textContent = `👤 已登入用戶：${app.user}`;
+  </script>
+</body>
+</html>
